@@ -1,0 +1,223 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Writeboard</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&family=JetBrains+Mono:wght@400;500&display=swap');
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    min-height: 100vh;
+    background: #1a1a2e;
+    font-family: 'Inter', sans-serif;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .toolbar {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding: 14px 24px;
+    background: #16213e;
+    border-bottom: 1px solid #2a2a4a;
+    flex-wrap: wrap;
+  }
+
+  .toolbar .logo {
+    font-size: 18px;
+    font-weight: 600;
+    color: #e94560;
+    margin-right: 10px;
+  }
+
+  .toolbar button {
+    background: #2a2a4a;
+    border: none;
+    color: #ccc;
+    padding: 6px 14px;
+    border-radius: 6px;
+    cursor: pointer;
+    font-size: 13px;
+    font-family: 'Inter', sans-serif;
+    transition: all 0.2s;
+  }
+
+  .toolbar button:hover {
+    background: #3a3a5a;
+    color: #fff;
+  }
+
+  .toolbar button.active {
+    background: #e94560;
+    color: #fff;
+  }
+
+  .toolbar .stats {
+    margin-left: auto;
+    color: #888;
+    font-size: 13px;
+    display: flex;
+    gap: 16px;
+  }
+
+  .toolbar .stats span {
+    background: #1a1a2e;
+    padding: 4px 10px;
+    border-radius: 4px;
+  }
+
+  .editor-wrap {
+    flex: 1;
+    display: flex;
+    position: relative;
+  }
+
+  textarea {
+    flex: 1;
+    background: transparent;
+    border: none;
+    outline: none;
+    resize: none;
+    padding: 40px 60px;
+    font-size: 18px;
+    line-height: 1.8;
+    color: #e0e0e0;
+    font-family: 'Inter', sans-serif;
+    font-weight: 300;
+    letter-spacing: 0.3px;
+    transition: background 0.3s;
+  }
+
+  textarea::placeholder {
+    color: #555;
+  }
+
+  .focus-mode textarea {
+    padding: 60px 80px;
+    font-size: 21px;
+    line-height: 2;
+    color: #f0f0f0;
+    letter-spacing: 0.5px;
+  }
+
+  .focus-overlay {
+    display: none;
+    position: fixed;
+    top: 0; left: 0; right: 0; bottom: 0;
+    background: #1a1a2e;
+    z-index: -1;
+  }
+
+  .focus-mode .focus-overlay {
+    display: block;
+  }
+
+  .focus-mode .toolbar .logo,
+  .focus-mode .toolbar .stats {
+    opacity: 0.5;
+  }
+
+  @media (max-width: 600px) {
+    textarea {
+      padding: 24px 20px;
+      font-size: 16px;
+    }
+    .focus-mode textarea {
+      padding: 30px 20px;
+      font-size: 18px;
+    }
+    .toolbar {
+      padding: 10px 14px;
+    }
+  }
+</style>
+</head>
+<body>
+<div class="toolbar">
+  <div class="logo">✍ Writeboard</div>
+  <button id="focusBtn">🎯 Focus</button>
+  <button id="clearBtn">🗑 Clear</button>
+  <button id="copyBtn">📋 Copy</button>
+  <div class="stats">
+    <span id="wordCount">0 words</span>
+    <span id="charCount">0 chars</span>
+  </div>
+</div>
+<div class="editor-wrap" id="editorWrap">
+  <div class="focus-overlay"></div>
+  <textarea id="editor" placeholder="Start writing... anything. No judgment, no interruption. Just your thoughts."></textarea>
+</div>
+
+<script>
+  const editor = document.getElementById('editor');
+  const wordCount = document.getElementById('wordCount');
+  const charCount = document.getElementById('charCount');
+  const focusBtn = document.getElementById('focusBtn');
+  const clearBtn = document.getElementById('clearBtn');
+  const copyBtn = document.getElementById('copyBtn');
+  const editorWrap = document.getElementById('editorWrap');
+
+  // Auto-save
+  const STORAGE_KEY = 'writeboard_text';
+
+  function updateStats() {
+    const text = editor.value;
+    const words = text.trim() ? text.trim().split(/\s+/).length : 0;
+    const chars = text.length;
+    wordCount.textContent = words + ' word' + (words !== 1 ? 's' : '');
+    charCount.textContent = chars + ' char' + (chars !== 1 ? 's' : '');
+  }
+
+  function autoSave() {
+    localStorage.setItem(STORAGE_KEY, editor.value);
+  }
+
+  // Load saved text
+  const saved = localStorage.getItem(STORAGE_KEY);
+  if (saved) {
+    editor.value = saved;
+    updateStats();
+  }
+
+  editor.addEventListener('input', () => {
+    updateStats();
+    autoSave();
+  });
+
+  focusBtn.addEventListener('click', () => {
+    editorWrap.classList.toggle('focus-mode');
+    focusBtn.classList.toggle('active');
+    editor.focus();
+  });
+
+  clearBtn.addEventListener('click', () => {
+    if (confirm('Clear everything?')) {
+      editor.value = '';
+      updateStats();
+      autoSave();
+      editor.focus();
+    }
+  });
+
+  copyBtn.addEventListener('click', () => {
+    navigator.clipboard.writeText(editor.value).then(() => {
+      copyBtn.textContent = '✅ Copied!';
+      setTimeout(() => { copyBtn.textContent = '📋 Copy'; }, 1500);
+    });
+  });
+
+  // Keyboard shortcuts
+  document.addEventListener('keydown', (e) => {
+    // Ctrl+Shift+F = focus toggle
+    if (e.ctrlKey && e.shiftKey && e.key === 'F') {
+      e.preventDefault();
+      focusBtn.click();
+    }
+  });
+</script>
+</body>
+</html>
